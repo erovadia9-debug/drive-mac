@@ -76,7 +76,8 @@ PY
 
 start_vm() {
   # $@ = extra drives
-  cp "$W/OVMF_VARS.fd.orig" "$W/OVMF_VARS.fd"
+  # Keep the firmware's NVRAM between boots: the installer stores which disk to boot next there.
+  [ -f "$W/OVMF_VARS.fd" ] || cp "$W/OVMF_VARS.fd.orig" "$W/OVMF_VARS.fd"
   rm -f "$MON"
   local args=(
     -accel hvf -m 4096 -smp 2,cores=2
@@ -204,7 +205,7 @@ prepare() {
 
 phase1() {
   log "=== phase 1: Recovery erases the disk and starts the installer ==="
-  rm -f "$DISK_RAW"; mkfile -n 64g "$DISK_RAW"
+  rm -f "$DISK_RAW" "$W/OVMF_VARS.fd"; mkfile -n 64g "$DISK_RAW"
   python3 "$REPO/vm/hostlog.py" "$HOSTLOG" & HLPID=$!
   start_vm -device ide-hd,bus=sata.3,drive=Rec -drive id=Rec,if=none,format=raw,file="$W/base.img" \
            -device ide-hd,bus=sata.4,drive=HD -drive id=HD,if=none,format=raw,file="$DISK_RAW"
