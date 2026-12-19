@@ -65,7 +65,8 @@ jobs:
             /Users/runner/vm/disk-${{ inputs.version }}.qcow2
             /Users/runner/vm/id_ed25519
             /Users/runner/vm/id_ed25519.pub
-          key: old-macos-${{ inputs.version }}-v1
+            /Users/runner/vm/OVMF_VARS.fd
+          key: old-macos-${{ inputs.version }}-v2
 
       - name: Install macOS ${{ inputs.version }} in a VM (first run only, 1-3 hours)
         if: steps.cache.outputs.cache-hit != 'true'
@@ -79,7 +80,8 @@ jobs:
             /Users/runner/vm/disk-${{ inputs.version }}.qcow2
             /Users/runner/vm/id_ed25519
             /Users/runner/vm/id_ed25519.pub
-          key: old-macos-${{ inputs.version }}-v1
+            /Users/runner/vm/OVMF_VARS.fd
+          key: old-macos-${{ inputs.version }}-v2
 
       - name: Run the end-to-end test inside macOS ${{ inputs.version }}
         run: vm/run-old-macos.sh "${{ inputs.version }}" test

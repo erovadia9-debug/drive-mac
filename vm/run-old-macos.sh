@@ -89,7 +89,7 @@ start_vm() {
     -drive if=pflash,format=raw,file="$W/OVMF_VARS.fd"
     -smbios type=2
     -device ich9-ahci,id=sata
-    -drive id=OpenCoreBoot,if=none,snapshot=on,format=raw,file="$W/OpenCore.img"
+    -drive id=OpenCoreBoot,if=none,snapshot=on,format=raw,file="${OCIMG:-$W/OpenCore.img}"
     -device ide-hd,bus=sata.2,drive=OpenCoreBoot
     "$@"
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device vmxnet3,netdev=net0,id=net0,mac=52:54:00:c9:18:27
@@ -115,10 +115,17 @@ stop_vm() {
 }
 
 make_opencore() {
-  # OSX-KVM's OpenCore shows a boot picker whose first entry ("EFI", OpenCore's own disk)
-  # loops back to the picker. Make it boot macOS without a picker: hide EFI partitions
-  # (ScanPolicy 0x10F0303: only APFS and HFS+ volumes on internal disks) and no picker.
-  local raw="$W/OpenCore.img" dev efi
+  # Two copies of OSX-KVM's OpenCore:
+  #  OpenCore-rec.img  (phase 1) ScanPolicy 0x10F0303 hides the "EFI" entry (OpenCore's own disk,
+  #                    which loops back to the picker), so the Recovery image boots by itself.
+  #  OpenCore.img      (later)   ScanPolicy 0, needed to see Mojave's APFS disk; the disk to
+  #                    boot comes from the NVRAM the installer writes, which is kept between boots.
+  oc_variant "$1" "$W/OpenCore-rec.img" 17760771
+  oc_variant "$1" "$W/OpenCore.img" 0
+}
+
+oc_variant() {
+  local raw="$2" dev efi
   qemu-img convert -O raw "$1" "$raw" || die "OpenCore convert failed"
   dev="$(hdiutil attach -imagekey diskimage-class=CRawDiskImage -nomount "$raw" | awk 'NR==1{print $1}')"
   efi="$(diskutil list "$dev" | awk '/EFI/ {print $NF; exit}')"
@@ -127,10 +134,10 @@ make_opencore() {
   diskutil mount -mountPoint "$W/ocmnt" "$efi" >/dev/null || sudo diskutil mount -mountPoint "$W/ocmnt" "$efi" >/dev/null || die "OpenCore mount failed"
   local cfg="$W/ocmnt/EFI/OC/config.plist" PB=/usr/libexec/PlistBuddy
   [ -f "$cfg" ] || die "OpenCore config.plist not found"
-  $PB -c "Set :Misc:Security:ScanPolicy 17760771" "$cfg"
+  $PB -c "Set :Misc:Security:ScanPolicy $3" "$cfg"
   $PB -c "Set :Misc:Boot:ShowPicker false" "$cfg"
   $PB -c "Set :Misc:Boot:Timeout 0" "$cfg"
-  log "OpenCore: ScanPolicy=$($PB -c 'Print :Misc:Security:ScanPolicy' "$cfg") ShowPicker=$($PB -c 'Print :Misc:Boot:ShowPicker' "$cfg")"
+  log "OpenCore $(basename "$raw"): ScanPolicy=$($PB -c 'Print :Misc:Security:ScanPolicy' "$cfg") ShowPicker=$($PB -c 'Print :Misc:Boot:ShowPicker' "$cfg")"
   diskutil unmount "$W/ocmnt" >/dev/null || sudo diskutil unmount force "$W/ocmnt" >/dev/null
   hdiutil detach "$dev" >/dev/null || hdiutil detach -force "$dev" >/dev/null
 }
@@ -207,7 +214,7 @@ phase1() {
   log "=== phase 1: Recovery erases the disk and starts the installer ==="
   rm -f "$DISK_RAW" "$W/OVMF_VARS.fd"; mkfile -n 64g "$DISK_RAW"
   python3 "$REPO/vm/hostlog.py" "$HOSTLOG" & HLPID=$!
-  start_vm -device ide-hd,bus=sata.3,drive=Rec -drive id=Rec,if=none,format=raw,file="$W/base.img" \
+  OCIMG="$W/OpenCore-rec.img" start_vm -device ide-hd,bus=sata.3,drive=Rec -drive id=Rec,if=none,format=raw,file="$W/base.img" \
            -device ide-hd,bus=sata.4,drive=HD -drive id=HD,if=none,format=raw,file="$DISK_RAW"
   local t0; t0=$(date +%s)
   while :; do
