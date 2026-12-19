@@ -124,6 +124,44 @@ fi
 if "$HOME/.local/bin/rclone" listremotes | grep -q '^gdrive:$'; then fail "gdrive remote still configured"; else pass "account removed from this Mac"; fi
 if [ -e "$HOME/Library/LaunchAgents/com.user.drivemount.plist" ]; then fail "LaunchAgent still present"; else pass "LaunchAgent removed"; fi
 
+step "Locked when not connected: a save into the empty folder must fail (not land only on this Mac)"
+if echo "x" > "$MNT/should-fail.txt" 2>/dev/null; then
+  fail "could write into $MNT while disconnected"; rm -f "$MNT/should-fail.txt"
+else
+  pass "writing into the folder while disconnected is refused"
+fi
+
+step "Reconnect / disconnect cycles (x2), with a save right before each disconnect"
+for cycle in 1 2; do
+  cat > "$HOME/.config/rclone/rclone.conf" <<EOF2
+[gdrive]
+type = alias
+remote = $FAKE_DRIVE
+EOF2
+  if "$SCRIPT" setup >/dev/null 2>&1; then pass "cycle $cycle: setup ok"; else fail "cycle $cycle: setup failed"; fi
+  for _ in $(seq 1 30); do is_mounted && break; sleep 2; done
+  is_mounted && pass "cycle $cycle: mounted" || fail "cycle $cycle: not mounted"
+  f="last-second-save-$cycle.txt"
+  echo "saved just before disconnect $cycle" > "$MNT/$f" 2>/dev/null || fail "cycle $cycle: write failed"
+  # disconnect immediately, while the upload may still be pending
+  if "$SCRIPT" disconnect >/dev/null 2>&1; then pass "cycle $cycle: disconnect ok"; else fail "cycle $cycle: disconnect failed"; fi
+  is_mounted && fail "cycle $cycle: still mounted" || pass "cycle $cycle: unmounted"
+  if [ -f "$FAKE_DRIVE/$f" ]; then
+    pass "cycle $cycle: last-second save reached the drive"
+  elif find "$HOME/.local/state/drive-mount/old-cache" -name "$f" 2>/dev/null | grep -q .; then
+    pass "cycle $cycle: last-second save was kept in the backup cache (not lost)"
+  else
+    fail "cycle $cycle: last-second save was LOST"
+  fi
+done
+
+step "Uninstall keeps every file"
+before="$(cd "$FAKE_DRIVE" && find . -type f | sort | shasum)"
+"$SCRIPT" uninstall >/dev/null 2>&1 || true
+after="$(cd "$FAKE_DRIVE" && find . -type f | sort | shasum)"
+[ "$before" = "$after" ] && pass "no file on the drive changed or disappeared" || fail "files on the drive changed after uninstall"
+[ -f "$FAKE_DRIVE/already-on-drive.txt" ] && [ -f "$FAKE_DRIVE/new-from-mac.txt" ] && pass "original files still there" || fail "original files missing"
+
 step "Result"
 if [ "$FAILS" -eq 0 ]; then echo "ALL CHECKS PASSED"; else echo "$FAILS CHECK(S) FAILED"; fi
 exit "$FAILS"

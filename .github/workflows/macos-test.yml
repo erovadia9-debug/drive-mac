@@ -4,9 +4,9 @@ name: Test on macOS
 # the tests change (not for text files), or by hand from the Actions tab.
 on:
   push:
-    paths: ["Google Drive/*.command", "tests/**", ".github/workflows/**"]
+    paths: ["Google Drive/*.command", "tests/**", ".github/workflows/macos-test.yml"]
   pull_request:
-    paths: ["Google Drive/*.command", "tests/**", ".github/workflows/**"]
+    paths: ["Google Drive/*.command", "tests/**", ".github/workflows/macos-test.yml"]
   workflow_dispatch:
 
 env:
