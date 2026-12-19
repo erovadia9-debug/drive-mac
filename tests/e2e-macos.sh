@@ -57,6 +57,10 @@ cp "$WORK/drive-mount.sh" "$SCRIPT"
 if "$SCRIPT" setup; then pass "setup exited 0"; else fail "setup exited non-zero"; fi
 
 "$HOME/.local/bin/rclone" version | head -n 3 || fail "installed rclone does not run"
+if [ -n "${RCLONE_VERSIONS:-}" ]; then
+  want="${RCLONE_VERSIONS%% *}"
+  if "$HOME/.local/bin/rclone" version | head -n 1 | grep -q "rclone $want"; then pass "using requested rclone $want"; else fail "expected rclone $want"; fi
+fi
 
 step "Mount appears"
 for _ in $(seq 1 30); do is_mounted && break; sleep 2; done

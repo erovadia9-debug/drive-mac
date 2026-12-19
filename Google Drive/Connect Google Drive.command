@@ -50,9 +50,13 @@ WRITE_BACK="1s"                 # delay before a saved file starts uploading
 READ_ONLY="no"                  # "yes" = trial mode: nothing can be changed or deleted on Drive
 # ---------------------------------------------
 
-# rclone builds to try, in order. v1.70.3 is the last release documented to support
-# macOS 10.15+; the newest releases (1.74+) need a newer macOS than Monterey.
-RCLONE_VERSIONS="v1.70.3 v1.68.2"
+# rclone builds to try, in order; the first one that runs on this Mac is kept.
+# What each needs (rclone is built with Go, and Go sets the minimum macOS):
+#   v1.70.3  Go 1.24  macOS 11 Big Sur or newer
+#   v1.67.0  Go 1.22  macOS 10.15 Catalina (last build that runs there)
+# macOS 10.14 and older: no rclone with "nfsmount" runs there (nfsmount needs v1.65+,
+# which needs 10.15+), so this program can't work on those Macs.
+RCLONE_VERSIONS="${RCLONE_VERSIONS:-v1.70.3 v1.67.0}"
 BIN_DIR="$HOME/.local/bin"
 RCLONE="$BIN_DIR/rclone"
 INSTALLED_SCRIPT="$BIN_DIR/drive-mount.sh"
@@ -82,10 +86,16 @@ MOUNT_FLAGS=(
 if [ "$READ_ONLY" = "yes" ]; then
   MOUNT_FLAGS+=(--read-only)
 fi
-if [ "$MOUNT_CMD" = "nfsmount" ]; then
-  # keep NFS file handles on disk so they survive restarts
-  MOUNT_FLAGS+=(--nfs-cache-type disk)
-fi
+add_version_dependent_flags() {
+  # keep NFS file handles on disk so they survive restarts (rclone v1.68+ only;
+  # the older build used on macOS 10.15 keeps them in memory instead)
+  local help
+  help="$("$RCLONE" nfsmount --help 2>/dev/null || true)"
+  case "$help" in
+    *--nfs-cache-type*) [ "$MOUNT_CMD" = "nfsmount" ] && MOUNT_FLAGS+=(--nfs-cache-type disk) ;;
+  esac
+  return 0
+}
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -349,7 +359,8 @@ cmd_run() {
   if is_mounted; then force_unmount; fi
   unlock_mountpoint
 
-  log_event "starting ($MOUNT_CMD)"
+  add_version_dependent_flags
+  log_event "starting ($MOUNT_CMD, $("$RCLONE" version 2>/dev/null | head -n 1))"
   "$RCLONE" "$MOUNT_CMD" "$REMOTE" "$LOCAL_DIR" "${MOUNT_FLAGS[@]}" &
   RPID=$!
   trap stop_child TERM INT

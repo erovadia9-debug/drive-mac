@@ -21,18 +21,27 @@ jobs:
           shellcheck -S error "Google Drive/"*.command /tmp/drive-mount.sh tests/*.sh
 
   macos:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} ${{ matrix.rclone }}
     strategy:
       fail-fast: false
       matrix:
-        # macOS 15 Sequoia and macOS 26 Tahoe, on Apple Silicon and on Intel
-        os: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+        # GitHub only offers macOS 15 and newer. Older Macs can't be tested here, so the
+        # older rclone build that the program falls back to on old macOS (v1.67.0, used
+        # on macOS 10.15 Catalina) is tested on an Intel Mac to check the fallback path.
+        include:
+          - { os: macos-15,       rclone: "default" }
+          - { os: macos-15-intel, rclone: "default" }
+          - { os: macos-26,       rclone: "default" }
+          - { os: macos-26-intel, rclone: "default" }
+          - { os: macos-15-intel, rclone: "v1.67.0" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: End-to-end test (real rclone, real mount, fake Google account)
-        run: /bin/bash tests/e2e-macos.sh
+        run: |
+          if [ "${{ matrix.rclone }}" != "default" ]; then export RCLONE_VERSIONS="${{ matrix.rclone }}"; fi
+          /bin/bash tests/e2e-macos.sh
       - name: Logs
         if: always()
         run: |
