@@ -215,8 +215,8 @@ phase1() {
     local b; b="$(shot "p1")"
     log "phase1 ${el}s brightness=$b | $(tail -n 1 "$HOSTLOG" 2>/dev/null)"
     { [ "$el" -lt 700 ] || [ $((el % 300)) -lt 60 ]; } && publish "phase1 ${el}s brightness=$b"
-    if grep -qiE "Waiting to restart|Restarting|rebooting|Preparing: 100" "$HOSTLOG" 2>/dev/null; then
-      log "installer prepared; giving it 60 s to finish writing"; sleep 60; break
+    if grep -q "PREPARED" "$HOSTLOG" 2>/dev/null; then
+      log "installer prepared; giving it 30 s to finish writing"; sleep 30; break
     fi
     if grep -q "PHASE1-DONE" "$HOSTLOG" 2>/dev/null; then
       grep -q "startosinstall exited 0" "$HOSTLOG" || { tail -n 40 "$HOSTLOG"; die "startosinstall failed"; }

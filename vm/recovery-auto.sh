@@ -25,6 +25,12 @@ done
 [ -n "$disk" ] || { say "ERROR no target disk found"; exit 1; }
 say "target disk: $disk"
 
+# Already prepared on an earlier boot? Then never erase again: just tell the host.
+if [ -d "/Volumes/MacHD/macOS Install Data" ]; then
+  say "PREPARED (found macOS Install Data from an earlier boot)"
+  exit 0
+fi
+
 diskutil eraseDisk APFS "MacHD" GPT "$disk" 2>&1 | post
 [ -d "/Volumes/MacHD" ] || { say "ERROR erase failed"; exit 1; }
 
@@ -33,13 +39,22 @@ app=$(ls -d /Install\ macOS*.app 2>/dev/null | head -n 1)
 say "installer: $app"
 "$app/Contents/Resources/startosinstall" --usage 2>&1 | head -n 40 | post
 
-# Stream installer output to the host every 20 s
-"$app/Contents/Resources/startosinstall" --agreetolicense --volume "/Volumes/MacHD" --nointeraction \
-  --rebootdelay 600 > /tmp/startosinstall.log 2>&1 &
+# startosinstall signals us (SIGUSR1) when the prepare phase is done; the host then powers
+# the VM off and boots the VM disk, where the actual install runs.
+trap 'say "PREPARED (startosinstall signalled)"' USR1
+# Run under a pseudo-terminal so its progress output is not buffered.
+set -- "$app/Contents/Resources/startosinstall" --agreetolicense --volume "/Volumes/MacHD" --rebootdelay 300 --pidtosignal $$
+if [ -x /usr/bin/script ]; then
+  /usr/bin/script -q /tmp/startosinstall.log "$@" >/dev/null 2>&1 &
+else
+  say "(no 'script' in Recovery; output may be buffered)"
+  "$@" > /tmp/startosinstall.log 2>&1 &
+fi
 pid=$!
 while kill -0 "$pid" 2>/dev/null; do
   sleep 20
-  tail -c 300 /tmp/startosinstall.log | tr '\r' '\n' | tail -n 2 | post
+  tail -c 300 /tmp/startosinstall.log | tr '\r' '\n' | grep -v '^$' | tail -n 1 | post
+  [ -d "/Volumes/MacHD/macOS Install Data" ] && [ ! -f /tmp/said-staging ] && { say "staging folder created"; touch /tmp/said-staging; }
 done
 wait "$pid"; rc=$?
 tail -c 2000 /tmp/startosinstall.log | post
