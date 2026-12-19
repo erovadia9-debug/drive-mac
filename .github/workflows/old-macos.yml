@@ -1,0 +1,85 @@
+name: Test on old macOS (VM)
+
+# Installs macOS 10.14 Mojave or 10.13 High Sierra in a virtual machine on an Intel Mac runner
+# (Apple hardware), then runs the end-to-end test inside it. The installed VM disk is cached,
+# so only the first run per version does the long install.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "macOS version"
+        type: choice
+        options: [mojave, high-sierra]
+        default: mojave
+      reinstall:
+        description: "Ignore the cached VM and install again"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to push progress screenshots to the vm-screens branch
+
+env:
+  LEGACY_RCLONE_TAG: v1.67.0
+
+jobs:
+  build-legacy-rclone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.20.14"
+          cache: false
+      - run: |
+          git clone --depth 1 --branch "$LEGACY_RCLONE_TAG" https://github.com/rclone/rclone.git src
+          cd src
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 GOTOOLCHAIN=local go build -trimpath \
+            -ldflags "-s -w -X github.com/rclone/rclone/fs.VersionSuffix=legacy-macos10.13" \
+            -o ../rclone-legacy-macos10.13-amd64 .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rclone-legacy
+          path: rclone-legacy-macos10.13-amd64
+
+  vm:
+    needs: build-legacy-rclone
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+    env:
+      VM_WORK: /Users/runner/vm
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rclone-legacy
+          path: Google Drive/bin
+      - run: chmod +x "Google Drive/bin/"* vm/*.sh
+
+      - name: Restore installed VM from cache
+        id: cache
+        if: ${{ !inputs.reinstall }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /Users/runner/vm/disk-${{ inputs.version }}.qcow2
+            /Users/runner/vm/id_ed25519
+            /Users/runner/vm/id_ed25519.pub
+          key: old-macos-${{ inputs.version }}-v1
+
+      - name: Install macOS ${{ inputs.version }} in a VM (first run only, 1-3 hours)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: vm/run-old-macos.sh "${{ inputs.version }}" install
+
+      - name: Save installed VM to cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /Users/runner/vm/disk-${{ inputs.version }}.qcow2
+            /Users/runner/vm/id_ed25519
+            /Users/runner/vm/id_ed25519.pub
+          key: old-macos-${{ inputs.version }}-v1
+
+      - name: Run the end-to-end test inside macOS ${{ inputs.version }}
+        run: vm/run-old-macos.sh "${{ inputs.version }}" test
