@@ -15,6 +15,9 @@ OSA
 
 INSTALLED="$HOME/.local/bin/drive-mount.sh"
 mkdir -p "$HOME/.local/bin"
+# rclone build for macOS 10.13/10.14, shipped inside the zip (used only on those Macs)
+RCLONE_LEGACY_BIN="$(cd "$(dirname "$0")" && pwd)/bin/rclone-legacy-macos10.13-amd64"
+export RCLONE_LEGACY_BIN
 
 cat > "$INSTALLED" <<'__DRIVE_MOUNT_SCRIPT__'
 #!/bin/bash
@@ -54,9 +57,11 @@ READ_ONLY="no"                  # "yes" = trial mode: nothing can be changed or 
 # What each needs (rclone is built with Go, and Go sets the minimum macOS):
 #   v1.70.3  Go 1.24  macOS 11 Big Sur or newer
 #   v1.67.0  Go 1.22  macOS 10.15 Catalina (last build that runs there)
-# macOS 10.14 and older: no rclone with "nfsmount" runs there (nfsmount needs v1.65+,
-# which needs 10.15+), so this program can't work on those Macs.
+#   bundled  v1.67.0 rebuilt with Go 1.20, for macOS 10.13 High Sierra / 10.14 Mojave.
+#            The official builds don't run there (Go 1.21+ needs 10.15), so the zip
+#            ships its own copy in "bin/" (Intel only; those macOS versions are Intel-only).
 RCLONE_VERSIONS="${RCLONE_VERSIONS:-v1.70.3 v1.67.0}"
+RCLONE_LEGACY_BIN="${RCLONE_LEGACY_BIN:-}"   # set by the Connect installer if the zip has it
 BIN_DIR="$HOME/.local/bin"
 RCLONE="$BIN_DIR/rclone"
 INSTALLED_SCRIPT="$BIN_DIR/drive-mount.sh"
@@ -185,8 +190,14 @@ install_rclone() {
     *) die "Unsupported CPU type: $(uname -m)" ;;
   esac
   mkdir -p "$BIN_DIR"
-  local ver tmp found
+  local ver tmp found osver
+  osver="$(sw_vers -productVersion 2>/dev/null || echo 0)"
+  # On macOS older than 10.15 the downloads can't run, so use the bundled build directly
+  case "$osver" in
+    10.[0-9].*|10.1[0-4]|10.1[0-4].*) install_legacy_rclone && return 0 ;;
+  esac
   for ver in $RCLONE_VERSIONS; do
+    [ "$ver" = "none" ] && continue
     echo "Downloading rclone $ver ..."
     tmp="$(mktemp -d)"
     if curl -fsSL -o "$tmp/rclone.zip" "https://downloads.rclone.org/${ver}/rclone-${ver}-osx-${ARCH}.zip" \
@@ -210,7 +221,31 @@ install_rclone() {
     fi
     rm -rf "$tmp"
   done
-  die "Could not get a working rclone for this macOS version. Copy the text above and ask for help."
+  install_legacy_rclone && return 0
+  die "Could not get a working rclone for this macOS version ($osver). Copy the text above and ask for help."
+}
+
+install_legacy_rclone() {
+  if [ -z "$RCLONE_LEGACY_BIN" ] || [ ! -f "$RCLONE_LEGACY_BIN" ]; then
+    echo "  No bundled rclone for older macOS found next to the installer."
+    return 1
+  fi
+  echo "Using the bundled rclone for older macOS ..."
+  cp "$RCLONE_LEGACY_BIN" "$RCLONE.new"
+  chmod +x "$RCLONE.new"
+  # A file unzipped from a browser download is marked "quarantined", and macOS would
+  # refuse to run it from a script. This only removes that mark from our own copy.
+  xattr -d com.apple.quarantine "$RCLONE.new" 2>/dev/null || true
+  if "$RCLONE.new" version >"$BIN_DIR/.rclone-test" 2>&1; then
+    mv -f "$RCLONE.new" "$RCLONE"
+    rm -f "$BIN_DIR/.rclone-test"
+    echo "Bundled rclone works on this Mac."
+    return 0
+  fi
+  echo "  The bundled rclone does not run on this Mac. Error was:"
+  head -n 5 "$BIN_DIR/.rclone-test" | sed 's/^/    /'
+  rm -f "$RCLONE.new" "$BIN_DIR/.rclone-test"
+  return 1
 }
 
 connect_google() {

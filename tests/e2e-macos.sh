@@ -51,15 +51,20 @@ type = alias
 remote = $FAKE_DRIVE
 EOF
 
+# Same as the Connect installer: point at the rclone build bundled in the zip, if present
+if [ -f "$REPO/Google Drive/bin/rclone-legacy-macos10.13-amd64" ]; then
+  export RCLONE_LEGACY_BIN="$REPO/Google Drive/bin/rclone-legacy-macos10.13-amd64"
+fi
+
 step "drive-mount.sh setup (downloads rclone, installs LaunchAgent, mounts)"
 mkdir -p "$HOME/.local/bin"
 cp "$WORK/drive-mount.sh" "$SCRIPT"
 if "$SCRIPT" setup; then pass "setup exited 0"; else fail "setup exited non-zero"; fi
 
 "$HOME/.local/bin/rclone" version | head -n 3 || fail "installed rclone does not run"
-if [ -n "${RCLONE_VERSIONS:-}" ]; then
-  want="${RCLONE_VERSIONS%% *}"
-  if "$HOME/.local/bin/rclone" version | head -n 1 | grep -q "rclone $want"; then pass "using requested rclone $want"; else fail "expected rclone $want"; fi
+if [ -n "${RCLONE_EXPECT:-}" ]; then
+  if "$HOME/.local/bin/rclone" version | head -n 1 | grep -qF "rclone $RCLONE_EXPECT"; then pass "using expected rclone $RCLONE_EXPECT"; else fail "expected rclone $RCLONE_EXPECT"; fi
+  "$HOME/.local/bin/rclone" version
 fi
 
 step "Mount appears"

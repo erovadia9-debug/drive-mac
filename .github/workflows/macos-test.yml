@@ -9,6 +9,9 @@ on:
     paths: ["Google Drive/*.command", "tests/**", ".github/workflows/**"]
   workflow_dispatch:
 
+env:
+  LEGACY_RCLONE_TAG: v1.67.0
+
 jobs:
   shellcheck:
     runs-on: ubuntu-latest
@@ -20,25 +23,61 @@ jobs:
             "Google Drive/Connect Google Drive.command" > /tmp/drive-mount.sh
           shellcheck -S error "Google Drive/"*.command /tmp/drive-mount.sh tests/*.sh
 
+  # The official rclone builds need macOS 10.15+ (Go 1.21+). rclone v1.67.0 still
+  # builds with Go 1.20, the last Go that runs on macOS 10.13 High Sierra / 10.14 Mojave.
+  build-legacy-rclone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.20.14"
+          cache: false
+      - name: Build rclone ${{ env.LEGACY_RCLONE_TAG }} for macOS 10.13+ (Intel)
+        run: |
+          git clone --depth 1 --branch "$LEGACY_RCLONE_TAG" https://github.com/rclone/rclone.git src
+          cd src
+          go version
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 GOTOOLCHAIN=local \
+            go build -trimpath \
+            -ldflags "-s -w -X github.com/rclone/rclone/fs.VersionSuffix=legacy-macos10.13" \
+            -o ../rclone-legacy-macos10.13-amd64 .
+          ls -l ../rclone-legacy-macos10.13-amd64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rclone-legacy
+          path: rclone-legacy-macos10.13-amd64
+
   macos:
+    needs: build-legacy-rclone
     name: ${{ matrix.os }} ${{ matrix.rclone }}
     strategy:
       fail-fast: false
       matrix:
-        # GitHub only offers macOS 15 and newer. Older Macs can't be tested here, so the
-        # older rclone build that the program falls back to on old macOS (v1.67.0, used
-        # on macOS 10.15 Catalina) is tested on an Intel Mac to check the fallback path.
+        # GitHub only offers macOS 15 and newer, so old macOS can't be run here. The
+        # builds used on old Macs are tested on Intel Macs to check those code paths.
         include:
           - { os: macos-15,       rclone: "default" }
           - { os: macos-15-intel, rclone: "default" }
           - { os: macos-26,       rclone: "default" }
           - { os: macos-26-intel, rclone: "default" }
-          - { os: macos-15-intel, rclone: "v1.67.0" }
+          - { os: macos-15-intel, rclone: "v1.67.0", expect: "v1.67.0" }                       # macOS 10.15 path
+          - { os: macos-15-intel, rclone: "none",    expect: "v1.67.0-legacy-macos10.13" }     # macOS 10.13/10.14 path
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rclone-legacy
+          path: Google Drive/bin
+      - name: Check the bundled build is marked for macOS 10.13
+        if: matrix.rclone == 'none'
+        run: |
+          otool -l "Google Drive/bin/rclone-legacy-macos10.13-amd64" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
+          otool -l "Google Drive/bin/rclone-legacy-macos10.13-amd64" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" | grep -E "(minos|version) 10\.13"
       - name: End-to-end test (real rclone, real mount, fake Google account)
+        env:
+          RCLONE_EXPECT: ${{ matrix.expect }}
         run: |
           if [ "${{ matrix.rclone }}" != "default" ]; then export RCLONE_VERSIONS="${{ matrix.rclone }}"; fi
           /bin/bash tests/e2e-macos.sh
@@ -47,3 +86,23 @@ jobs:
         run: |
           echo "--- drive-mount-events.log ---"; cat ~/Library/Logs/drive-mount-events.log 2>/dev/null || true
           echo "--- drive-mount.log (last 80) ---"; tail -n 80 ~/Library/Logs/drive-mount.log 2>/dev/null || true
+
+  # The zip to copy to a Mac: the program plus the bundled rclone for macOS 10.13/10.14
+  package:
+    needs: macos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rclone-legacy
+          path: Google Drive/bin
+      - name: Make zip (keeps the executable bits)
+        run: |
+          chmod +x "Google Drive/"*.command "Google Drive/bin/"*
+          zip -r -X Google-Drive-Mac.zip "Google Drive"
+          unzip -l Google-Drive-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Google-Drive-Mac
+          path: Google-Drive-Mac.zip
