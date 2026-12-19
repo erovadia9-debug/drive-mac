@@ -151,10 +151,9 @@ prepare() {
   # run under a pseudo-terminal: the script's progress bar needs a terminal size, and its
   # chunklist verification fails without one
   (cd "$W" && script -q /dev/null python3 "$k/fetch-macOS-v2.py" -s "$VERSION" -o "$W/rec" | tr '\r' '\n' | grep -vE "MB \|" ) || die "recovery download failed"
-  grep -q . /dev/null
-  local bs; bs="$(ls "$W"/rec/BaseSystem.dmg "$W"/rec/*.dmg 2>/dev/null | head -n 1)"
+  local bs; bs="$(ls "$W"/BaseSystem.dmg "$W"/RecoveryImage.dmg "$W"/rec/*.dmg 2>/dev/null | head -n 1)"   # the script saves into the current folder
   [ -f "$bs" ] || die "no BaseSystem.dmg"
-  ls -l "$W/rec"
+  ls -l "$W"
 
   log "adding the unattended-install script to Recovery"
   rm -f "$W/rw.dmg"
