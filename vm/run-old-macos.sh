@@ -111,12 +111,35 @@ stop_vm() {
   QPID=""
 }
 
+install_qemu() {
+  # Homebrew no longer has prebuilt packages for Intel Macs (it builds QEMU from source for
+  # an hour), so use MacPorts, which still ships prebuilt QEMU for Intel macOS.
+  export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
+  if ! command -v qemu-system-x86_64 >/dev/null; then
+    if ! command -v port >/dev/null; then
+      local maj tag name url
+      maj="$(sw_vers -productVersion | cut -d. -f1)"
+      case "$maj" in 15) name="15-Sequoia" ;; 26) name="26-Tahoe" ;; 14) name="14-Sonoma" ;; *) name="$maj" ;; esac
+      tag="$(curl -fsSL https://api.github.com/repos/macports/macports-base/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')"
+      url="https://github.com/macports/macports-base/releases/download/${tag}/MacPorts-${tag#v}-${name}.pkg"
+      log "installing MacPorts $tag ($url)"
+      curl -fsSL -o "$W/macports.pkg" "$url" || die "MacPorts download failed"
+      sudo installer -pkg "$W/macports.pkg" -target / >/dev/null || die "MacPorts install failed"
+    fi
+    log "installing QEMU from MacPorts (prebuilt)"
+    sudo port -N -q install qemu 2>&1 | tail -n 20 || true
+  fi
+  command -v qemu-system-x86_64 >/dev/null || die "QEMU is not installed"
+  qemu-system-x86_64 --version | head -n 1
+  codesign -d --entitlements - "$(command -v qemu-system-x86_64)" 2>&1 | grep -i hypervisor || log "warning: QEMU may lack the hypervisor entitlement"
+}
+
 # ---------------------------------------------------------------------------------------------
 prepare() {
   log "=== prepare ($VERSION) ==="
   df -h "$HOME" | tail -n 1
-  command -v qemu-system-x86_64 >/dev/null || brew install qemu >/dev/null || die "brew install qemu failed"
-  qemu-system-x86_64 --version | head -n 1
+  publish "prepare started"
+  install_qemu
 
   local k="$W/osxkvm"
   [ -d "$k" ] || git clone -q --depth 1 https://github.com/kholia/OSX-KVM "$k" || die "clone OSX-KVM failed"
@@ -259,7 +282,7 @@ run_tests() {
 
 prepare_boot_only() {
   local k="$W/osxkvm"
-  command -v qemu-system-x86_64 >/dev/null || brew install qemu >/dev/null || die "brew install qemu failed"
+  install_qemu
   [ -d "$k" ] || git clone -q --depth 1 https://github.com/kholia/OSX-KVM "$k" || die "clone OSX-KVM failed"
   cp "$k/OpenCore/OpenCore.qcow2" "$W/OpenCore.qcow2"
   cp "$k/OVMF_CODE_4M.fd" "$W/OVMF_CODE.fd"
