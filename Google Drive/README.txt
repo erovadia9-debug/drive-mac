@@ -1,4 +1,5 @@
 Google Drive ב-Mac
+עובד על macOS 10.15 (Catalina) ומעלה. על macOS 10.14 ומטה זה לא יעבוד.
 
 להתחבר:    לחיצה כפולה על "Connect Google Drive.command"
 להתנתק:    לחיצה כפולה על "Disconnect Google Drive.command"
