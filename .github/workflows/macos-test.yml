@@ -1,8 +1,12 @@
 name: Test on macOS
 
+# macOS minutes are billed at 10x on private repos, so only run when the program or
+# the tests change (not for text files), or by hand from the Actions tab.
 on:
   push:
+    paths: ["Google Drive/*.command", "tests/**", ".github/workflows/**"]
   pull_request:
+    paths: ["Google Drive/*.command", "tests/**", ".github/workflows/**"]
   workflow_dispatch:
 
 jobs:
