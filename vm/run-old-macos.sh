@@ -88,7 +88,7 @@ start_vm() {
     -drive if=pflash,format=raw,file="$W/OVMF_VARS.fd"
     -smbios type=2
     -device ich9-ahci,id=sata
-    -drive id=OpenCoreBoot,if=none,snapshot=on,format=qcow2,file="$W/OpenCore.qcow2"
+    -drive id=OpenCoreBoot,if=none,snapshot=on,format=raw,file="$W/OpenCore.img"
     -device ide-hd,bus=sata.2,drive=OpenCoreBoot
     "$@"
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device vmxnet3,netdev=net0,id=net0,mac=52:54:00:c9:18:27
@@ -111,6 +111,27 @@ stop_vm() {
   kill "$QPID" 2>/dev/null || true
   wait "$QPID" 2>/dev/null || true
   QPID=""
+}
+
+make_opencore() {
+  # OSX-KVM's OpenCore shows a boot picker whose first entry ("EFI", OpenCore's own disk)
+  # loops back to the picker. Make it boot macOS without a picker: hide EFI partitions
+  # (ScanPolicy 0x10F0303: only APFS and HFS+ volumes on internal disks) and no picker.
+  local raw="$W/OpenCore.img" dev efi
+  qemu-img convert -O raw "$1" "$raw" || die "OpenCore convert failed"
+  dev="$(hdiutil attach -imagekey diskimage-class=CRawDiskImage -nomount "$raw" | awk 'NR==1{print $1}')"
+  efi="$(diskutil list "$dev" | awk '/EFI/ {print $NF; exit}')"
+  [ -n "$efi" ] || efi="${dev}s1"
+  mkdir -p "$W/ocmnt"
+  diskutil mount -mountPoint "$W/ocmnt" "$efi" >/dev/null || sudo diskutil mount -mountPoint "$W/ocmnt" "$efi" >/dev/null || die "OpenCore mount failed"
+  local cfg="$W/ocmnt/EFI/OC/config.plist" PB=/usr/libexec/PlistBuddy
+  [ -f "$cfg" ] || die "OpenCore config.plist not found"
+  $PB -c "Set :Misc:Security:ScanPolicy 17760771" "$cfg"
+  $PB -c "Set :Misc:Boot:ShowPicker false" "$cfg"
+  $PB -c "Set :Misc:Boot:Timeout 0" "$cfg"
+  log "OpenCore: ScanPolicy=$($PB -c 'Print :Misc:Security:ScanPolicy' "$cfg") ShowPicker=$($PB -c 'Print :Misc:Boot:ShowPicker' "$cfg")"
+  diskutil unmount "$W/ocmnt" >/dev/null || sudo diskutil unmount force "$W/ocmnt" >/dev/null
+  hdiutil detach "$dev" >/dev/null || hdiutil detach -force "$dev" >/dev/null
 }
 
 install_qemu() {
@@ -145,9 +166,9 @@ prepare() {
 
   local k="$W/osxkvm"
   [ -d "$k" ] || git clone -q --depth 1 https://github.com/kholia/OSX-KVM "$k" || die "clone OSX-KVM failed"
-  cp "$k/OpenCore/OpenCore.qcow2" "$W/OpenCore.qcow2"
   cp "$k/OVMF_CODE_4M.fd" "$W/OVMF_CODE.fd"
   cp "$k/OVMF_VARS-1024x768.fd" "$W/OVMF_VARS.fd.orig"
+  make_opencore "$k/OpenCore/OpenCore.qcow2"
 
   log "downloading the $VERSION Recovery image from Apple"
   # run under a pseudo-terminal: the script's progress bar needs a terminal size, and its
@@ -261,7 +282,7 @@ run_tests() {
   log "=== test: boot the old macOS and run the end-to-end test inside it ==="
   [ -f "$DISK_QCOW" ] || die "no installed VM disk"
   [ -f "$KEY" ] || die "no ssh key (it is cached with the disk)"
-  [ -f "$W/OpenCore.qcow2" ] || prepare_boot_only
+  [ -f "$W/OpenCore.img" ] || prepare_boot_only
   start_vm -device ide-hd,bus=sata.4,drive=HD -drive id=HD,if=none,format=qcow2,file="$DISK_QCOW"
   local t0; t0=$(date +%s)
   until "${SSH[@]}" true 2>/dev/null; do
@@ -288,9 +309,9 @@ prepare_boot_only() {
   local k="$W/osxkvm"
   install_qemu
   [ -d "$k" ] || git clone -q --depth 1 https://github.com/kholia/OSX-KVM "$k" || die "clone OSX-KVM failed"
-  cp "$k/OpenCore/OpenCore.qcow2" "$W/OpenCore.qcow2"
   cp "$k/OVMF_CODE_4M.fd" "$W/OVMF_CODE.fd"
   cp "$k/OVMF_VARS-1024x768.fd" "$W/OVMF_VARS.fd.orig"
+  make_opencore "$k/OpenCore/OpenCore.qcow2"
 }
 
 trap 'stop_vm' EXIT
