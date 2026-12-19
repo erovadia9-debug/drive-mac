@@ -1,5 +1,7 @@
 Google Drive ב-Mac
-עובד על macOS 10.15 (Catalina) ומעלה. על macOS 10.14 ומטה זה לא יעבוד.
+עובד על macOS 10.13 (High Sierra) ומעלה.
+ב-10.13 וב-10.14 התוכנה משתמשת בעותק של rclone שנמצא בתיקייה bin, אז אל תמחק אותה.
+אם גוגל לא מאפשר להתחבר מ-Safari הישן, הגדר את Firefox כדפדפן ברירת מחדל ונסה שוב.
 
 להתחבר:    לחיצה כפולה על "Connect Google Drive.command"
 להתנתק:    לחיצה כפולה על "Disconnect Google Drive.command"
