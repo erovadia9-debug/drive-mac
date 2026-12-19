@@ -40,7 +40,8 @@ publish() {
   local d="$W/pub"
   rm -rf "$d"; mkdir -p "$d"
   ls -t "$SHOTS"/*.png 2>/dev/null | head -n 6 | while read -r f; do cp "$f" "$d/"; done
-  { echo "run $GITHUB_RUN_ID  $VERSION  $(date)"; echo "$1"; echo; tail -n 200 "$HOSTLOG" 2>/dev/null; } > "$d/status.txt"
+  { echo "run $GITHUB_RUN_ID  $VERSION  $(date)"; echo "$1"; echo; echo "--- from the VM ---"; tail -n 200 "$HOSTLOG" 2>/dev/null
+    echo; echo "--- qemu ---"; tail -n 30 "$W/qemu.out" 2>/dev/null; echo "--- serial ---"; tail -c 3000 "$W/serial.log" 2>/dev/null; } > "$d/status.txt"
   (
     cd "$d" && git init -q && git checkout -q -b vm-screens \
       && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "vm $VERSION: $1" \
@@ -61,7 +62,7 @@ shot() {
   SHOT_N=$((SHOT_N + 1))
   local base; base="$SHOTS/$(printf '%04d' "$SHOT_N")-$1"
   mon "screendump $base.ppm" >/dev/null
-  mon "screendump -f png $base.png" >/dev/null
+  python3 "$REPO/vm/ppm2png.py" "$base.ppm" "$base.png" 2>/dev/null || true
   python3 - "$base.ppm" <<'PY' 2>/dev/null || echo 0
 import sys
 d=open(sys.argv[1],'rb').read()
@@ -94,6 +95,7 @@ start_vm() {
     -device vmware-svga
     -display none -vnc 127.0.0.1:1
     -monitor unix:"$MON",server,nowait
+    -serial file:"$W/serial.log"
   )
   log "starting QEMU: $*"
   qemu-system-x86_64 "${args[@]}" > "$W/qemu.out" 2>&1 &
@@ -191,7 +193,7 @@ phase1() {
     local el=$(( $(date +%s) - t0 ))
     local b; b="$(shot "p1")"
     log "phase1 ${el}s brightness=$b | $(tail -n 1 "$HOSTLOG" 2>/dev/null)"
-    [ $((el % 300)) -lt 60 ] && publish "phase1 ${el}s"
+    { [ "$el" -lt 700 ] || [ $((el % 300)) -lt 60 ]; } && publish "phase1 ${el}s brightness=$b"
     if grep -qiE "Waiting to restart|Restarting|rebooting|Preparing: 100" "$HOSTLOG" 2>/dev/null; then
       log "installer prepared; giving it 60 s to finish writing"; sleep 60; break
     fi
@@ -217,7 +219,7 @@ phase2() {
     local el=$(( $(date +%s) - t0 ))
     local b; b="$(shot "p2")"
     log "phase2 ${el}s brightness=$b"
-    [ $((el % 300)) -lt 60 ] && publish "phase2 ${el}s brightness=$b"
+    { [ "$el" -lt 700 ] || [ $((el % 300)) -lt 60 ]; } && publish "phase2 ${el}s brightness=$b"
     # Setup Assistant (install finished) is a bright screen; the installer is dark/grey
     if [ "$b" -gt 150 ]; then bright=$((bright + 1)); else bright=0; fi
     [ "$bright" -ge 3 ] && break
