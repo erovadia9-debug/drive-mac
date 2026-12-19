@@ -137,6 +137,17 @@ oc_variant() {
   $PB -c "Set :Misc:Security:ScanPolicy $3" "$cfg"
   $PB -c "Set :Misc:Boot:ShowPicker false" "$cfg"
   $PB -c "Set :Misc:Boot:Timeout 0" "$cfg"
+  if [ -f "$W/apfs.efi" ]; then
+    # OpenCore could not read Mojave's APFS disk on its own; load Mojave's own APFS driver
+    cp "$W/apfs.efi" "$W/ocmnt/EFI/OC/Drivers/apfs.efi"
+    $PB -c "Add :UEFI:Drivers:0 dict" "$cfg"
+    $PB -c "Add :UEFI:Drivers:0:Path string apfs.efi" "$cfg"
+    $PB -c "Add :UEFI:Drivers:0:Enabled bool true" "$cfg"
+    $PB -c "Add :UEFI:Drivers:0:LoadEarly bool false" "$cfg"
+    $PB -c "Add :UEFI:Drivers:0:Arguments string" "$cfg"
+    $PB -c "Add :UEFI:Drivers:0:Comment string Mojave APFS driver" "$cfg"
+    log "OpenCore $(basename "$raw"): added Mojave's apfs.efi"
+  fi
   log "OpenCore $(basename "$raw"): ScanPolicy=$($PB -c 'Print :Misc:Security:ScanPolicy' "$cfg") ShowPicker=$($PB -c 'Print :Misc:Boot:ShowPicker' "$cfg")"
   diskutil unmount "$W/ocmnt" >/dev/null || sudo diskutil unmount force "$W/ocmnt" >/dev/null
   hdiutil detach "$dev" >/dev/null || hdiutil detach -force "$dev" >/dev/null
@@ -194,6 +205,8 @@ prepare() {
   mp="$(hdiutil attach "$W/rw.dmg" -nobrowse -owners on | awk -F'\t' '/\/Volumes\// {print $NF}' | tail -n 1)"
   [ -d "$mp" ] || die "could not mount recovery image"
   log "mounted at: $mp ($(cat "$mp/System/Library/CoreServices/SystemVersion.plist" | grep -A1 ProductVersion | tail -n 1))"
+  # Mojave's own APFS boot driver, for OpenCore (see oc_variant)
+  cp "$mp/usr/standalone/i386/apfs.efi" "$W/apfs.efi" && log "copied apfs.efi from Recovery" || log "warning: no apfs.efi in Recovery"
   sudo cp "$REPO/vm/recovery-auto.sh" "$mp/var/root/recovery-auto.sh" || sudo cp "$REPO/vm/recovery-auto.sh" "$mp/private/var/root/recovery-auto.sh"
   for d in "$mp/Library/LaunchDaemons" "$mp/System/Library/LaunchDaemons"; do
     sudo mkdir -p "$d"
@@ -207,6 +220,7 @@ prepare() {
   hdiutil convert "$W/rw.dmg" -format UDTO -o "$W/base" >/dev/null || die "convert to raw failed"
   mv "$W/base.cdr" "$W/base.img"
   rm -f "$W/rw.dmg"
+  make_opencore "$k/OpenCore/OpenCore.qcow2"
   ls -l "$W"
 }
 
