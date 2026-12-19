@@ -1,0 +1,16 @@
+name: Probe nested virtualization
+on: workflow_dispatch
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: |
+          sw_vers; uname -m
+          echo "kern.hv_support: $(sysctl -n kern.hv_support 2>&1)"
+          sysctl -a 2>/dev/null | grep -iE "machdep.cpu.features|vmx|hv_vmm_present" | head
+          system_profiler SPHardwareDataType | grep -iE "model|chip|processor" || true
+          softwareupdate --list-full-installers 2>&1 | head -40
