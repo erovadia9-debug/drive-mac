@@ -1,0 +1,142 @@
+run 50552734675  mojave  Sun Dec 20 00:14:09 UTC 2026
+phase2 594s brightness=0
+
+--- from the VM ---
+23:31:39 [recovery] network up
+23:31:54 /dev/disk0 (internal, physical):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                                                   *68.7 GB    disk0
+23:31:54 
+23:31:54 /dev/disk1 (internal, physical):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:      GUID_partition_scheme                        *3.4 GB     disk1
+23:31:54    1:                  Apple_HFS macOS Base System       3.2 GB     disk1s1
+23:31:54 
+23:31:54 /dev/disk2 (internal, physical):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:      GUID_partition_scheme                        *402.7 MB   disk2
+23:31:54    1:                        EFI EFI                     152.6 MB   disk2s1
+23:31:54    2:           Linux Filesystem                         247.0 MB   disk2s2
+23:31:54 
+23:31:54 /dev/disk3 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +5.2 MB     disk3
+23:31:54 
+23:31:54 /dev/disk4 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk4
+23:31:54 
+23:31:54 /dev/disk5 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk5
+23:31:54 
+23:31:54 /dev/disk6 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk6
+23:31:54 
+23:31:54 /dev/disk7 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +2.1 MB     disk7
+23:31:54 
+23:31:54 /dev/disk8 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk8
+23:31:54 
+23:31:54 /dev/disk9 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk9
+23:31:54 
+23:31:54 /dev/disk10 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +12.6 MB    disk10
+23:31:54 
+23:31:54 /dev/disk11 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +4.2 MB     disk11
+23:31:54 
+23:31:54 /dev/disk12 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +1.0 MB     disk12
+23:31:54 
+23:31:54 /dev/disk13 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +2.1 MB     disk13
+23:31:54 
+23:31:54 /dev/disk14 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk14
+23:31:54 
+23:31:54 /dev/disk15 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk15
+23:31:54 
+23:31:54 /dev/disk16 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +1.0 MB     disk16
+23:31:54 
+23:31:54 /dev/disk17 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk17
+23:31:54 
+23:31:54 /dev/disk18 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +6.3 MB     disk18
+23:31:54 
+23:31:54 /dev/disk19 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +6.3 MB     disk19
+23:31:54 
+23:31:54 /dev/disk20 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +524.3 KB   disk20
+23:31:54 
+23:31:54 /dev/disk21 (disk image):
+23:31:54    #:                       TYPE NAME                    SIZE       IDENTIFIER
+23:31:54    0:                            untitled               +2.1 MB     disk21
+23:31:54 
+23:32:28 [recovery] target disk: /dev/disk0
+23:33:01 Started erase on disk0
+23:33:01 Unmounting disk
+23:33:01 Creating the partition map
+23:33:01 Waiting for partitions to activate
+23:33:01 Formatting disk0s2 as APFS with name MacHD
+23:33:01 Mounting disk
+23:33:01 Finished erase on disk0
+23:33:01 [recovery] installer: /Install macOS Mojave.app
+23:33:02 Usage: startosinstall --volume <target volume path>
+23:33:02 
+23:33:02 Arguments
+23:33:02 --license, prints the user license agreement only.
+23:33:02 --agreetolicense, agree to the license you printed with --license.
+23:33:02 --rebootdelay, how long to delay the reboot at the end of preparing. This delay is in seconds and has a maximum of 300 (5 minutes).
+23:33:02 --pidtosignal, Specify a PID to which to send SIGUSR1 upon completion of the prepare phase. To bypass "rebootdelay" send SIGUSR1 back to startosinstall.
+23:33:02 --installpackage, the path of a package (built with productbuild(1)) to install after the OS installation is complete; this option can be specified multiple times.
+23:33:02 --eraseinstall, (Requires APFS) Erase all volumes and install to a new one. Optionally specify the name of the new volume with --newvolumename.
+23:33:02 --newvolumename, the name of the volume to be created with --eraseinstall.
+23:33:02 --preservecontainer, preserves other volumes in your APFS container when using --eraseinstall.
+23:33:02 --usage, prints this message.
+23:33:02 --volume, path to the target volume.
+23:33:02 
+23:33:02 Example: startosinstall --volume /Volumes/Target
+23:33:02 [recovery] (no 'script' in Recovery; output may be buffered)
+23:34:27 [recovery] staging folder created
+00:02:54 [recovery] PREPARED (startosinstall signalled)
+
+--- qemu ---
+qemu-system-x86_64: warning: host doesn't support requested feature: CPUID[eax=80000007h].EDX.invtsc [bit 8]
+qemu-system-x86_64: warning: host doesn't support requested feature: CPUID[eax=80000007h].EDX.invtsc [bit 8]
+qemu-system-x86_64: Slirp: Failed to send packet, ret: -1
+--- serial ---
+[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001H[2J[001;001H[8;056;240t[2J[001;001HBdsDxe: loading Boot0002 "UEFI QEMU HARDDISK QM00017 " from PciRoot(0x0)/Pci(0x2,0x0)/Sata(0x2,0xFFFF,0x0)
+BdsDxe: starting Boot0002 "UEFI QEMU HARDDISK QM00017 " from PciRoot(0x0)/Pci(0x2,0x0)/Sata(0x2,0xFFFF,0x0)
+APFSStart:1555: Mounting with apfs_efi_osx-945.275.7
+efi_fusion_pairing:668: Container 5083cd1e-09ab-4000-9bf6-77f7a955b886
+efi_fusion_pairing:673: fusion uuid: 00000000-0000-0000-0000-000000000000
+efi_container_create:910: LoadedImage->DeviceHandle = 0x0
+efi_container_create:972: Volume attached is internal
+nx_dev_init:945: warning: superblock indicates jumpstart record but this driver was not loaded from that partition
+nx_kernel_mount:1473: : checkpoint search: largest xid 65, best xid 65 @ 129
+nx_kernel_mount:1475: : reloading after unclean unmount, checkpoint xid 65, superblock xid 62
+er_state_obj_get_for_recovery:4214: No ER state object for volume Preboot - rolling is not happening, nothing to recover.
+er_state_obj_get_for_recovery:4214: No ER state object for volume MacHD - rolling is not happening, nothing to recover.
+er_state_obj_get_for_recovery:4214: No ER state object for volume Recovery - rolling is not happening, nothing to recover.
